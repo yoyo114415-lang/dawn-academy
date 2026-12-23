@@ -4382,7 +4382,7 @@
           this.updateQuestBanner();
         }
       }
-      // Q3 完成 (Day 1 放學 ➔ 心情札記 ➔ 進入 Day 2)
+      // Q3 完成 (Day 1 放學 ➔ 心情札記 ➔ 進入 Day 2，同步解鎖右上角 🏆 心靈圖卡評語與 Gmail 寄送)
       else if (nodeId === 'node3') {
         this.showDayTransition({
           badge: '第一天・放學',
@@ -4405,6 +4405,8 @@
               this.changeScene('S4', { x: 900, y: 310, dir: 'right' });
               this.updateHUD();
               this.updateQuestBanner();
+              this.saveGame();
+              this.showToast('✨ 第一天已完成！現在隨時可點擊右上角「🏆」查看心靈評語並寄送圖卡至 Gmail。');
             });
           });
         });
@@ -4758,6 +4760,17 @@
       };
     },
 
+    // 判斷心靈成長圖卡（評語、下載與 Gmail 寄送）是否已解鎖：完成第一天探索與心情札記後即解鎖
+    isReportUnlocked() {
+      return (
+        GameState.day >= 2 ||
+        GameState.quest.step >= 4 ||
+        (GameState.quest.completedNodes.has('node3') && Boolean(GameState.dailyMoods && GameState.dailyMoods[1])) ||
+        GameState.quest.completedNodes.has('node9') ||
+        GameState.quest.step >= 10
+      );
+    },
+
     // 預覽五維心靈成長雷達圖 (遊玩中隨時點擊 🏆 預覽，不卡死，可隨時返回遊戲)
     openRadarModal() {
       const s = GameState.stats;
@@ -4767,7 +4780,7 @@
       const screenEl = document.getElementById('screen-ending');
       if (screenEl) screenEl.scrollTop = 0;
 
-      const isCompleted = GameState.quest.completedNodes.has('node9') || GameState.quest.step >= 10;
+      const isCompleted = this.isReportUnlocked();
       const evalRes = isCompleted ? this.getDetailedEndingEvaluation(s) : null;
 
       const badgeEl = document.getElementById('ending-badge');
@@ -4842,7 +4855,7 @@
       requestAnimationFrame(() => this.drawRadarChart(s));
       setTimeout(() => this.drawRadarChart(s), 60);
 
-      // 控制圖卡領取區塊：僅在完成全劇本通關（大結局）後開放領取與寄送
+      // 控制圖卡領取區塊：完成第一天校園探索後即開放評語、下載與 Gmail 寄送
       const exportCard = document.querySelector('.ending-export-card');
       const inProgressTip = document.getElementById('ending-in-progress-tip');
       if (exportCard) {
@@ -5291,7 +5304,7 @@
     // 核心繪圖引擎：動態生成高解析度心靈成長證書圖卡 (800 x 1140 像素)
 generateEndingReportCard() {
       const s = GameState.stats;
-      const isCompleted = GameState.quest.completedNodes.has('node9') || GameState.quest.step >= 10;
+      const isCompleted = this.isReportUnlocked();
       const evalRes = isCompleted ? this.getDetailedEndingEvaluation(s) : null;
       const overallScore = (GameState && GameState.getOverallScore) ? GameState.getOverallScore() : 37;
 
@@ -5636,7 +5649,7 @@ generateEndingReportCard() {
         const currentQuestText = GameState.quest.text || '正於校園中進行探索與互動。';
         let nextY = drawWrappedText(`當前主線進度：${currentQuestText}`, 72, tipBoxY + 70, 650, 25, '15px "Microsoft JhengHei", Arial, sans-serif', '#2c2319');
         nextY = drawWrappedText('你可以隨時點擊「返回遊戲繼續旅程」回到校園中操作與探索。', 72, nextY + 8, 650, 24, '14.5px "Microsoft JhengHei", Arial, sans-serif', '#6b5845');
-        drawWrappedText('✦ 溫馨提示：完整的五維心靈成長評語、榮譽稱號與心靈給力站寄語，將於完成五日校園探索大結局時正式解鎖！', 72, nextY + 18, 650, 24, 'bold 13.5px "Microsoft JhengHei", Arial, sans-serif', '#b36a10');
+        drawWrappedText('✦ 溫馨提示：完整的五維心靈成長評語、榮譽稱號與心靈給力站寄語，將於完成第一天校園探索後正式解鎖！', 72, nextY + 18, 650, 24, 'bold 13.5px "Microsoft JhengHei", Arial, sans-serif', '#b36a10');
       }
 
       // 8. 底部求助資源與版權日期
@@ -5660,11 +5673,11 @@ generateEndingReportCard() {
       return canvas;
     },
 
-    // 一鍵下載圖卡到玩家裝置 (僅限玩完遊戲通關後開放)
+    // 一鍵下載圖卡到玩家裝置 (完成第一天探索後開放)
     downloadReportCard() {
-      const isCompleted = GameState.quest.completedNodes.has('node9') || GameState.quest.step >= 10;
+      const isCompleted = this.isReportUnlocked();
       if (!isCompleted) {
-        this.showToast('🔒 專屬心靈圖卡將於完成五日校園探索通關後解鎖領取！');
+        this.showToast('🔒 專屬心靈圖卡將於完成第一天校園探索後解鎖領取！');
         return;
       }
       SoundFX.click();
@@ -5681,11 +5694,11 @@ generateEndingReportCard() {
       this.showToast('✅ 成果圖卡已下載至你的裝置！');
     },
 
-    // 寄送成果圖卡至玩家的 Gmail (僅限玩完遊戲通關後開放)
+    // 寄送成果圖卡至玩家的 Gmail (完成第一天探索後開放)
     sendReportCardEmail() {
-      const isCompleted = GameState.quest.completedNodes.has('node9') || GameState.quest.step >= 10;
+      const isCompleted = this.isReportUnlocked();
       if (!isCompleted) {
-        this.showToast('🔒 專屬心靈圖卡將於完成五日校園探索通關後解鎖領取！');
+        this.showToast('🔒 專屬心靈圖卡將於完成第一天校園探索後解鎖領取！');
         return;
       }
       const emailInput = document.getElementById('input-player-email');
